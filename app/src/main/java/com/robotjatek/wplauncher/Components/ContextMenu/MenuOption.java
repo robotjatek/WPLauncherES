@@ -3,67 +3,124 @@ package com.robotjatek.wplauncher.Components.ContextMenu;
 import com.robotjatek.wplauncher.Components.ITouchable;
 import com.robotjatek.wplauncher.Components.Label.Label;
 import com.robotjatek.wplauncher.Components.Layouts.AbsoluteLayout.AbsoluteLayout;
+import com.robotjatek.wplauncher.Components.Layouts.ILayout;
 import com.robotjatek.wplauncher.Components.Size;
 import com.robotjatek.wplauncher.Components.TouchHandler;
+import com.robotjatek.wplauncher.Components.UIElement;
+import com.robotjatek.wplauncher.IDrawContext;
 import com.robotjatek.wplauncher.QuadRenderer;
 import com.robotjatek.wplauncher.Theme.ITheme;
 import com.robotjatek.wplauncher.TileGrid.Position;
+
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-public class MenuOption<T> implements ITouchable {
+public class MenuOption<TPayload> implements UIElement, ITouchable {
 
-    private boolean _disposed = false;
-    private final Consumer<T> _action;
-    private final ContextMenu<T> _menu;
-    private final Function<T, Boolean> _isEnabled;
-    private Boolean _prevEnabled = null;
-    private final AbsoluteLayout _layout;
-    private final Label _option;
-    private boolean _dirty = true;
     private final TouchHandler _touchHandler = new TouchHandler(this);
-    private T _payload;
-    private final Supplier<ITheme.ContextMenuStyle> _styleSupplier;
-    private ITheme.ContextMenuStyle _style;
-    private ITheme.LayoutStyle _layoutStyle;
+    private boolean _disposed = false;
+    private boolean _dirty = true;
+    private final AbsoluteLayout _layout;
+    private final Label _label;
     private ITheme.LabelStyle _labelStyle;
+    private ITheme.LayoutStyle _layoutStyle;
+    private final Consumer<TPayload> _action;
+    private final Function<TPayload, Boolean> _isEnabled;
+    private final Supplier<ITheme.ContextMenuStyle> _themeSupplier;
+    private ITheme.ContextMenuStyle _currentTheme;
+    private Size<Integer> _size = new Size<>(-1, -1);
+    private ILayout _parentLayout;
+    private TPayload _payload;
+    private float _menuX = 0f;
+    private float _menuY = 0f;
+    private float _menuWidth = 0f;
+    private float _menuHeight = 0f;
 
-    public MenuOption(String label, Consumer<T> action, ContextMenu<T> menu, Function<T, Boolean> isEnabled, Supplier<ITheme.ContextMenuStyle> style) {
-        _action = action;
-        _menu = menu;
-        _isEnabled = isEnabled;
-        _styleSupplier = style;
-        _style = style.get();
+    public float menuX() {
+        return _menuX;
+    }
+
+    public float menuY() {
+        return _menuY;
+    }
+
+    public float menuWidth() {
+        return _menuWidth;
+    }
+
+    public float menuHeight() {
+        return _menuHeight;
+    }
+
+    public MenuOption(String label, Consumer<TPayload> action, Function<TPayload, Boolean> isEnabled, Supplier<ITheme.ContextMenuStyle> style) {
+        _themeSupplier = style;
+        _currentTheme = style.get();
         createInternalStyles();
 
-        _option = new Label(label, () -> _labelStyle);
+        _action = action;
+        _isEnabled = isEnabled;
+
         _layout = new AbsoluteLayout(() -> _layoutStyle);
+        _label = new Label(label, () -> _labelStyle);
     }
 
     private void syncTheme() {
-        var style = _styleSupplier.get();
-        if (!style.equals(_style)) {
-            _style = style;
+        var style = _themeSupplier.get();
+        if (!style.equals(_currentTheme)) {
+            _currentTheme = style;
             createInternalStyles();
         }
     }
 
     private void createInternalStyles() {
-        _layoutStyle = new ITheme.LayoutStyle(_style.bgColor());
-        _labelStyle = new ITheme.LabelStyle(_style.textSize(), _style.typeface(), _style.textColor(), 0);
+        _layoutStyle = new ITheme.LayoutStyle(_currentTheme.bgColor());
+        _labelStyle = new ITheme.LabelStyle(_currentTheme.textSize(), _currentTheme.typeface(), _currentTheme.textColor(), 0);
+    }
+
+    @Override
+    public Size<Integer> measure() {
+        if (_size.width() != -1 && _size.height() != -1) {
+            return _size;
+        }
+
+        return _layout.measure();
     }
 
     public TouchHandler getTouchHandler() {
         return _touchHandler;
     }
 
+    // The payload of the item the menu was opened on, injected by the parent menu on open
+    public void setPayload(TPayload payload) {
+        _payload = payload;
+    }
+
+    public void resetVisualState() {
+        _touchHandler.cancel();
+        onRelease();
+    }
+
+    public void setSize(Size<Integer> size) {
+        if (!_size.equals(size)) {
+            _size = size;
+            if (_parentLayout != null) {
+                _parentLayout.layout();
+            }
+        }
+        _dirty = true;
+    }
+
+    @Override
+    public void setParent(ILayout parent) {
+        _parentLayout = parent;
+    }
+
     @Override
     public void onPress() {
         if (_isEnabled == null || _isEnabled.apply(_payload)) {
-            // swap the colors of the text and the background
             _layout.setBgColor(_labelStyle.textColor());
-            _option.setTextColor(_layoutStyle.bgColor());
+            _label.setTextColor(_layoutStyle.bgColor());
             _dirty = true;
         }
     }
@@ -73,50 +130,51 @@ public class MenuOption<T> implements ITouchable {
         if (_isEnabled == null || _isEnabled.apply(_payload)) {
             // restore original colors
             _layout.setBgColor(null);
-            _option.setTextColor(null);
+            _label.setTextColor(null);
             _dirty = true;
         }
     }
 
     @Override
     public void onAction() {
-        if (_payload == null) return;
         if (_isEnabled == null || _isEnabled.apply(_payload)) {
-            if (_action != null) {
-                _action.accept(_payload);
-            }
-            _menu.close();
+            _action.accept(_payload);
         }
     }
 
-    public void draw(float delta, float[] proj, float[] view, QuadRenderer renderer, T payload) {
+    @Override
+    public void draw(float delta, float[] proj, float[] view, IDrawContext<UIElement> drawContext, QuadRenderer renderer) {
         _touchHandler.update(delta);
-        _payload = payload;
-        var x = _menu.xOf(this);
-        var y = _menu.yOf(this);
-        var w = (int) _menu.widthOf(this);
-        var h = (int) _menu.heightOf(this);
+
+        var x = drawContext.xOf(this);
+        var y = drawContext.yOf(this);
+        var w = (int) drawContext.widthOf(this);
+        var h = (int) drawContext.heightOf(this);
 
         syncTheme();
         if (_dirty) {
-            _layout.removeChild(_option);
-            _layout.addChild(_option, new Position<>(w * 0.05f, (h / 2f) - _option.measure().height() / 2f));
+            _layout.onResize(w, h);
+            _layout.removeChild(_label);
+            _layout.addChild(_label, new Position<>(w * 0.05f, (h / 2f) - _label.measure().height() / 2f));
             _dirty = false;
         }
 
-        _option.setMaxWidth(w);
+        _menuX = x;
+        _menuY = y;
+        _menuWidth = w;
+        _menuHeight = h;
 
-        if (_isEnabled != null && payload != null) {
-            var isEnabled = _isEnabled.apply(payload);
-            if (isEnabled != _prevEnabled) {
-                _option.setTextColor(isEnabled ? _style.textColor() : _style.disabledTextColor());
-                _prevEnabled = isEnabled;
-            }
+        _label.setMaxWidth(w);
+
+        if (_isEnabled != null) {
+            var enabled = _isEnabled.apply(_payload);
+            _label.setTextColor(enabled ? _currentTheme.textColor() : _currentTheme.disabledTextColor());
         }
 
         _layout.draw(delta, proj, view, renderer, new Position<>(x, y), new Size<>(w, h));
     }
 
+    @Override
     public void dispose() {
         if (!_disposed) {
             _layout.dispose();

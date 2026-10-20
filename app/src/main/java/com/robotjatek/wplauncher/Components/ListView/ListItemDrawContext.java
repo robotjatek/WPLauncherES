@@ -1,6 +1,7 @@
 package com.robotjatek.wplauncher.Components.ListView;
 
 import com.robotjatek.wplauncher.IDrawContext;
+import com.robotjatek.wplauncher.TileGrid.Position;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -27,7 +28,7 @@ public class ListItemDrawContext<T, U extends IItemListContainer<T>> implements 
 
     @Override
     public float xOf(ListItem<T> item) {
-        return PAGE_PADDING_PX;
+        return 0;
     }
 
     @Override
@@ -41,9 +42,14 @@ public class ListItemDrawContext<T, U extends IItemListContainer<T>> implements 
         });
     }
 
+    public Position<Float> getPosInListSpace(ListItem<T> item) {
+        var scrollOffset = _itemContainer.getScroll().getScrollOffset();
+        return new Position<>(xOf(item) + PAGE_PADDING_PX, yOf(item) + PAGE_PADDING_PX + scrollOffset);
+    }
+
     @Override
     public float widthOf(ListItem<T> item) {
-        return _listWidth - PAGE_PADDING_PX;
+        return _listWidth - PAGE_PADDING_PX * 2;
     }
 
     @Override
@@ -58,7 +64,7 @@ public class ListItemDrawContext<T, U extends IItemListContainer<T>> implements 
         var itemHeight = heightOf(item);
         var topMargin = _itemContainer.getTopMargin();
 
-        var itemTop = listViewY + PAGE_PADDING_PX + scrollOffset + yPos;
+        var itemTop = listViewY + scrollOffset + yPos;
         var itemBottom = itemTop + itemHeight + ITEM_GAP_PX;
 
         return itemBottom > -topMargin && itemTop < containerHeight;

@@ -6,11 +6,11 @@ import com.robotjatek.wplauncher.Components.ListView.ListItem;
 import com.robotjatek.wplauncher.Colors;
 import com.robotjatek.wplauncher.Gestures.Gesture;
 import com.robotjatek.wplauncher.IScreen;
-import com.robotjatek.wplauncher.Services.ScreenNavigator.IScreenNavigator;
 import com.robotjatek.wplauncher.Components.ListPage.ListPage;
 import com.robotjatek.wplauncher.InternalApps.Settings.OnChangeListener;
 import com.robotjatek.wplauncher.QuadRenderer;
 import com.robotjatek.wplauncher.Services.AccentColor;
+import com.robotjatek.wplauncher.Services.ScreenNavigator.ScreenNavigator;
 import com.robotjatek.wplauncher.Theme.ITheme;
 
 import java.util.ArrayList;
@@ -20,16 +20,16 @@ import java.util.function.Supplier;
 public class ColorPickerScreen implements IScreen {
 
     private boolean _disposed = false;
-    private final IScreenNavigator _navigator;
+    private final ScreenNavigator _navigator;
     private final ListPage<AccentColor> _view;
     private final List<OnChangeListener<AccentColor>> _changeListeners = new ArrayList<>();
 
     private final Supplier<ITheme> _themeSupplier;
 
-    public ColorPickerScreen(IScreenNavigator navigator, Supplier<ITheme> themeSupplier) {
+    public ColorPickerScreen(ScreenNavigator navigator, Supplier<ITheme> themeSupplier) {
         _navigator = navigator;
         _themeSupplier = themeSupplier;
-        _view = new ListPage<>(themeSupplier);
+        _view = new ListPage<>(themeSupplier, navigator);
         _view.addItems(createItems());
     }
 

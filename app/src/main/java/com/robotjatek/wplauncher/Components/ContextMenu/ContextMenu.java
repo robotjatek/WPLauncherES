@@ -1,120 +1,178 @@
 package com.robotjatek.wplauncher.Components.ContextMenu;
 
+import com.robotjatek.wplauncher.Components.Layouts.AbsoluteLayout.AbsoluteLayout;
+import com.robotjatek.wplauncher.Components.Layouts.ILayout;
+import com.robotjatek.wplauncher.Components.Size;
+import com.robotjatek.wplauncher.Components.UIElement;
+import com.robotjatek.wplauncher.Gestures.DownGesture;
+import com.robotjatek.wplauncher.Gestures.Gesture;
+import com.robotjatek.wplauncher.Gestures.MoveGesture;
+import com.robotjatek.wplauncher.Gestures.TapGesture;
+import com.robotjatek.wplauncher.Gestures.UpGesture;
 import com.robotjatek.wplauncher.IDrawContext;
+import com.robotjatek.wplauncher.LauncherRenderer;
 import com.robotjatek.wplauncher.QuadRenderer;
+import com.robotjatek.wplauncher.Theme.ITheme;
 import com.robotjatek.wplauncher.TileGrid.Position;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.function.Supplier;
 
-public class ContextMenu<T> implements IDrawContext<MenuOption<T>> {
+// TODO: Don't let the menu open under the navbar at the bottom
+public class ContextMenu<TPayload> implements UIElement {
 
-    private static final float ITEM_HEIGHT_PX = 150; // TODO: make dp aware
+    private static final int ITEM_HEIGHT_PX = 150; // TODO: make dp aware
+    private final List<MenuOption<TPayload>> _items = new ArrayList<>();
+    private final AbsoluteLayout _layout;
+    private boolean _dirty = true;
+    private TPayload _payload;
+    private boolean _isOpen = false;
+    private Size<Integer> _size = new Size<>(-1, -1);
+
+    // TODO: open/closed size like in Dropdown
+    // TODO: opening/closing state like in dropdown
+
     private boolean _disposed = false;
-    private final IDrawContext<ContextMenu<T>> _context;
-    private final List<MenuOption<T>> _options = new ArrayList<>();
-    public Position<Float> _position;
-    private volatile T _payload;
-    private volatile boolean _isOpened = false;
+    private ILayout _parentLayout;
+    private final Supplier<ITheme.ContextMenuStyle> _style;
+    private ITheme.ContextMenuStyle _currentStyle;
 
-    public ContextMenu(Position<Float> position, IDrawContext<ContextMenu<T>> context) {
-        _context = context;
-        _position = position;
-        _position = new Position<>(_context.xOf(this), _context.yOf(this)); // recalculate position after confining the menu into the viewport
+    public ContextMenu(Supplier<ITheme.ContextMenuStyle> style) {
+        _style = style;
+        _currentStyle = style.get();
+        _layout = new AbsoluteLayout(() -> new ITheme.LayoutStyle(_currentStyle.bgColor()));
     }
 
-    public void open(Position<Float> position, T payload) {
+    private void syncTheme() {
+        var style = _style.get();
+        if (!style.equals(_currentStyle)){
+            _currentStyle = style;
+            _dirty = true;
+        }
+    }
+
+    @Override
+    public void draw(float delta, float[] proj, float[] view, IDrawContext<UIElement> drawContext, QuadRenderer renderer) {
+        if (!_isOpen) {
+            return;
+        }
+
+        var x = drawContext.xOf(this);
+        var y = drawContext.yOf(this);
+        var w = (int) drawContext.widthOf(this);
+        var h = (int) drawContext.heightOf(this);
+
+        syncTheme();
+        if (_dirty) {
+            _layout.onResize(w, h);
+            _layout.removeAll();
+            for (var i = 0; i < _items.size(); i++) {
+                var item = _items.get(i);
+                item.setSize(new Size<>(w, ITEM_HEIGHT_PX));
+                item.setPayload(_payload);
+                _layout.addChild(item, new Position<>(0f, (float) (i * ITEM_HEIGHT_PX)));
+            }
+
+            _dirty = false;
+        }
+
+        // TODO: animated open
+        _layout.draw(delta, proj, view, renderer, new Position<>(x, y), new Size<>(w, h));
+    }
+
+    @Override
+    public Size<Integer> measure() {
+        return _size;
+    }
+
+    @Override
+    public void setParent(ILayout parent) {
+        _parentLayout = parent;
+    }
+
+    public boolean isOpen() {
+        return _isOpen;
+    }
+
+    public void open(TPayload payload) {
         _payload = payload;
-        _position = position;
-        _position = new Position<>(_context.xOf(this), _context.yOf(this));
-        _isOpened = true;
+        _isOpen = true;
+        _dirty = true;
+        var _menuWidth = LauncherRenderer.SCREEN_DATA.screenWidth;
+        _size = new Size<>(_menuWidth, _items.size() * ITEM_HEIGHT_PX);
     }
 
     public void close() {
-        _isOpened = false;
+        if (_isOpen) {
+            _items.forEach(MenuOption::resetVisualState);
+        }
+        _isOpen = false;
         _payload = null;
     }
 
-    public boolean isOpened() {
-        return _isOpened;
-    }
-
-    public void draw(float delta, float[] proj, float[] view, QuadRenderer renderer) {
-        var payload = _payload;
-        if (payload == null) return;
-
-        for (var i = 0; i < _options.size(); i++) {
-            // draw each option
-            _options.get(i).draw(delta, proj, view, renderer, payload);
+    public void addOptions(List<MenuOption<TPayload>> options) {
+        _items.clear();
+        _items.addAll(options);
+        _dirty = true;
+        if (_parentLayout != null) {
+            _parentLayout.layout();
         }
     }
 
-
-    public void addOptions(List<MenuOption<T>> options) {
-        _options.addAll(options);
+    @Override
+    public boolean handleGesture(Gesture gesture) {
+        if (!_isOpen) {
+            return false;
+        }
+        return gesture.dispatch(this);
     }
 
+    @Override
+    public boolean handleDown(DownGesture gesture) {
+        var target = findOptionAt(gesture.getX(), gesture.getY());
+        if (target != null) {
+            target.getTouchHandler().onDown(gesture.getX(), gesture.getY());
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean handleUp(UpGesture gesture) {
+        _items.forEach(o -> o.getTouchHandler().onUp());
+        return true;
+    }
+
+    @Override
+    public boolean handleMove(MoveGesture gesture) {
+        _items.forEach(o -> o.getTouchHandler().onMove(gesture.getX(), gesture.getY()));
+        return true;
+    }
+
+    @Override
+    public boolean handleTap(TapGesture gesture) {
+        return true;
+    }
+
+    private MenuOption<TPayload> findOptionAt(float x, float y) {
+        if (!_isOpen) {
+            return null;
+        }
+        return _items.stream()
+                .filter(o -> x >= o.menuX() && x <= o.menuX() + o.menuWidth() &&
+                        y >= o.menuY() && y <= o.menuY() + o.menuHeight())
+                .findFirst()
+                .orElse(null);
+    }
+
+    @Override
     public void dispose() {
         if (!_disposed) {
-            _options.forEach(MenuOption::dispose);
-            _options.clear();
+            _items.forEach(MenuOption::dispose);
+            _items.clear();
+            _layout.dispose();
             _disposed = true;
         }
-    }
-
-    @Override
-    public float xOf(MenuOption<T> item) {
-        return _context.xOf(this);
-    }
-
-    @Override
-    public float yOf(MenuOption<T> item) {
-        // Y is based on the index of the option
-        var itemId = _options.indexOf(item);
-        return _context.yOf(this) + itemId * ITEM_HEIGHT_PX;
-    }
-
-    @Override
-    public float widthOf(MenuOption<T> item) {
-        return _context.widthOf(this);
-    }
-
-    @Override
-    public float heightOf(MenuOption<T> item) {
-        // fixed height
-        return ITEM_HEIGHT_PX;
-    }
-
-    public float calculateHeight() {
-        return _options.size() * ITEM_HEIGHT_PX;
-    }
-
-    public boolean isTappedOn(float x, float y) {
-        return x >= _context.xOf(this) && x <= _context.xOf(this) + _context.widthOf(this) &&
-                y >= _context.yOf(this) && y <= _context.yOf(this) + _context.heightOf(this);
-    }
-
-    public void onDown(float x, float y) {
-        getOptionAt(x, y).ifPresent(o -> o.getTouchHandler().onDown(x, y));
-    }
-
-    public void onUp() {
-        _options.forEach(o -> o.getTouchHandler().onUp());
-    }
-
-    public void onMove(float x, float y) {
-        _options.forEach(o -> o.getTouchHandler().onMove(x, y));
-    }
-
-    private Optional<MenuOption<T>> getOptionAt(float x, float y) {
-        return _options.stream().filter(o -> {
-            var left = xOf(o);
-            var top = yOf(o);
-            var right = left + widthOf(o);
-            var bottom = top + heightOf(o);
-
-            return x >= left && x <= right && y >= top && y <= bottom;
-        }).findFirst();
     }
 }

@@ -272,6 +272,9 @@ public class ScreenNavigator implements IScreenNavigator, IOverlay {
 
     @Override
     public void removeAdorner(UIElement element) {
+        if (element == null) {
+            return;
+        }
         _overlay.removeChild(element);
     }
 

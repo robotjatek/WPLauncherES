@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-// TODO: Don't let the menu open under the navbar at the bottom
 public class ContextMenu<TPayload> implements UIElement {
 
     private static final int ITEM_HEIGHT_PX = 150; // TODO: make dp aware
@@ -113,7 +112,10 @@ public class ContextMenu<TPayload> implements UIElement {
 
     public void addOptions(List<MenuOption<TPayload>> options) {
         _items.clear();
-        _items.addAll(options);
+        for (var option : options) {
+            option.setOnAction(this::close);
+            _items.add(option);
+        }
         _dirty = true;
         if (_parentLayout != null) {
             _parentLayout.layout();

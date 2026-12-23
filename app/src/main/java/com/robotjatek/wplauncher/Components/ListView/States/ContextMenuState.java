@@ -41,8 +41,6 @@ public class ContextMenuState<T> extends BaseState<T> {
 
     @Override
     public boolean handleTap(TapGesture gesture) {
-        // A tap that reaches the list means the overlay (and the menu in it) did not hit the tap.
-        // The old ContextMenu did exactly this: isTappedOn == false => close the menu.
         if (_menu != null && _menu.isOpen()) {
             _context.closeContextMenu();
         }

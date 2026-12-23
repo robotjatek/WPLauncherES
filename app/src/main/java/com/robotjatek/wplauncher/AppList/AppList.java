@@ -108,7 +108,7 @@ public class AppList implements Page, OnChangeListener<AccentColor>, AppChangeRe
     private ContextMenu<App> createContextMenu() {
         var menu = new ContextMenu<App>(() -> _settingsService.getCurrentTheme().contextMenu());
         var options = List.of(
-                new MenuOption<App>("Pin", this::pinApp,
+                new MenuOption<>("Pin", this::pinApp,
                         (a) -> a != null && !_tileService.isPinned(a),
                         () -> _settingsService.getCurrentTheme().contextMenu()),
                 new MenuOption<App>("Uninstall", (a) -> {
@@ -222,6 +222,7 @@ public class AppList implements Page, OnChangeListener<AccentColor>, AppChangeRe
 
     @Override
     public void onBackPressed() {
+        _list.handleBack();
         _searchBox.clearText();
     }
 }

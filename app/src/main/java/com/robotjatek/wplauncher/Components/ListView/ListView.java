@@ -242,6 +242,18 @@ public class ListView<T> implements UIElement, IItemListContainer<T> {
         return _contextMenu != null;
     }
 
+    private boolean isContextMenuOpen() {
+        return _contextMenu != null && _contextMenu.isOpen();
+    }
+
+    public boolean handleBack() {
+        if (isContextMenuOpen()) {
+            resetState();
+            return true;
+        }
+        return false;
+    }
+
     public ContextMenu<T> openContextMenu(ListItem<T> item) {
         if (_contextMenu != null && _overlay != null) {
             _contextMenu.open(item.getPayload());

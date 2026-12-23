@@ -65,6 +65,9 @@ public class CrashLogScreen implements IScreen {
 
     @Override
     public void onBackPressed() {
+        if (_crashList.handleBack()) {
+            return;
+        }
         _navigator.pop();
     }
 

@@ -259,24 +259,32 @@ public class ListView<T> implements UIElement, IItemListContainer<T> {
 
     public ContextMenu<T> openContextMenu(ListItem<T> item) {
         if (_contextMenu != null && _overlay != null) {
+            _contextMenu.setOnClose(() -> {
+                if (_overlay != null) {
+                    _overlay.removeAdorner(_contextMenu);
+                }
+            });
             _contextMenu.open(item.getPayload());
             var menuSize = _contextMenu.getOpenSize();
             var itemPos = _itemDrawContext.getPosInListSpace(item);
             var parentContext = _parent != null ? _parent.getContext() : null;
             var listY = parentContext != null ? parentContext.yOf(this) : 0f;
             var minY = (float) _padding;
-            var maxY = (float) (_size.height() - _bottomMargin - menuSize.height() - LauncherRenderer.SCREEN_DATA.bottomInset);
+            var maxY = (float) (measure().height() - _bottomMargin - menuSize.height() - LauncherRenderer.SCREEN_DATA.bottomInset);
             var menuY = Math.clamp(itemPos.y(), minY, Math.max(minY, maxY));
             _overlay.setAdornerAt(_contextMenu, new Position<>(0f, listY + menuY));
         }
         return _contextMenu;
     }
 
-    public void closeContextMenu() {
+    public void closeContextMenu(boolean animate) {
         if (_contextMenu != null) {
-            _contextMenu.close();
-            _overlay.removeAdorner(_contextMenu);
+            _contextMenu.close(animate);
         }
+    }
+
+    public void closeContextMenu() {
+        closeContextMenu(true);
     }
 
     public boolean isCatchingGestures() {

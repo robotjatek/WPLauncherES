@@ -48,6 +48,8 @@ public class ContextMenu<TPayload> implements UIElement {
     private boolean _dirty = true;
     private TPayload _payload;
     private boolean _isOpen = false;
+    private boolean _isClosing = false;
+    private Runnable _onClose;
     private Size<Integer> _size = new Size<>(-1, -1);
     private final float[] _clipMatrix = new float[16];
 
@@ -137,6 +139,7 @@ public class ContextMenu<TPayload> implements UIElement {
 
     public void open(TPayload payload) {
         _payload = payload;
+        _isClosing = false;
         setSize(new Size<>(0, 0));
         _isOpen = true;
         _dirty = true;
@@ -144,12 +147,35 @@ public class ContextMenu<TPayload> implements UIElement {
     }
 
     public void close() {
-        if (_isOpen) {
-            _items.forEach(MenuOption::resetVisualState);
+        close(true);
+    }
+
+    public void close(boolean animate) {
+        if (!_isOpen || _isClosing) {
+            return;
         }
+        _items.forEach(MenuOption::resetVisualState);
+        if (animate) {
+            _isClosing = true;
+            changeState(ANIMATION_STATE(new Size<>(getOpenSize().width(), 0)));
+        } else {
+            onClosed();
+            changeState(IDLE_STATE());
+        }
+    }
+
+    public void onClosed() {
         _isOpen = false;
+        _isClosing = false;
         _payload = null;
-        changeState(ANIMATION_STATE(new Size<>(0, 0)));
+        if (_onClose != null) {
+            _onClose.run();
+            _onClose = null;
+        }
+    }
+
+    public void setOnClose(Runnable onClose) {
+        _onClose = onClose;
     }
 
     public void addOptions(List<MenuOption<TPayload>> options) {

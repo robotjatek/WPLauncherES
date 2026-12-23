@@ -1,5 +1,9 @@
 package com.robotjatek.wplauncher.Components.ContextMenu;
 
+import android.opengl.Matrix;
+
+import com.robotjatek.wplauncher.Components.ContextMenu.States.AnimationState;
+import com.robotjatek.wplauncher.Components.ContextMenu.States.IdleState;
 import com.robotjatek.wplauncher.Components.Layouts.AbsoluteLayout.AbsoluteLayout;
 import com.robotjatek.wplauncher.Components.Layouts.ILayout;
 import com.robotjatek.wplauncher.Components.Size;
@@ -10,6 +14,7 @@ import com.robotjatek.wplauncher.Gestures.MoveGesture;
 import com.robotjatek.wplauncher.Gestures.TapGesture;
 import com.robotjatek.wplauncher.Gestures.UpGesture;
 import com.robotjatek.wplauncher.IDrawContext;
+import com.robotjatek.wplauncher.IState;
 import com.robotjatek.wplauncher.LauncherRenderer;
 import com.robotjatek.wplauncher.QuadRenderer;
 import com.robotjatek.wplauncher.Theme.ITheme;
@@ -21,6 +26,22 @@ import java.util.function.Supplier;
 
 public class ContextMenu<TPayload> implements UIElement {
 
+    public IState IDLE_STATE() {
+        return new IdleState();
+    }
+
+    public IState ANIMATION_STATE(Size<Integer> targetSize) {
+        return new AnimationState<>(this, targetSize);
+    }
+
+    private IState _state = IDLE_STATE();
+
+    public void changeState(IState state) {
+        _state.exit();
+        _state = state;
+        _state.enter();
+    }
+
     private static final int ITEM_HEIGHT_PX = 150; // TODO: make dp aware
     private final List<MenuOption<TPayload>> _items = new ArrayList<>();
     private final AbsoluteLayout _layout;
@@ -28,9 +49,7 @@ public class ContextMenu<TPayload> implements UIElement {
     private TPayload _payload;
     private boolean _isOpen = false;
     private Size<Integer> _size = new Size<>(-1, -1);
-
-    // TODO: open/closed size like in Dropdown
-    // TODO: opening/closing state like in dropdown
+    private final float[] _clipMatrix = new float[16];
 
     private boolean _disposed = false;
     private ILayout _parentLayout;
@@ -51,8 +70,14 @@ public class ContextMenu<TPayload> implements UIElement {
         }
     }
 
+    public Size<Integer> getOpenSize() {
+        return new Size<>(LauncherRenderer.SCREEN_DATA.screenWidth, _items.size() * ITEM_HEIGHT_PX);
+    }
+
     @Override
     public void draw(float delta, float[] proj, float[] view, IDrawContext<UIElement> drawContext, QuadRenderer renderer) {
+        _state.update(delta);
+
         if (!_isOpen) {
             return;
         }
@@ -76,13 +101,29 @@ public class ContextMenu<TPayload> implements UIElement {
             _dirty = false;
         }
 
-        // TODO: animated open
-        _layout.draw(delta, proj, view, renderer, new Position<>(x, y), new Size<>(w, h));
+        if (renderer != null && w > 0 && h > 0) {
+            Matrix.setIdentityM(_clipMatrix, 0);
+            Matrix.translateM(_clipMatrix, 0, x, y, 0);
+            Matrix.scaleM(_clipMatrix, 0, w, h, 1);
+            Matrix.multiplyMM(_clipMatrix, 0, view, 0, _clipMatrix, 0);
+            renderer.clip(proj, _clipMatrix,
+                    () -> _layout.draw(delta, proj, view, renderer, new Position<>(x, y), new Size<>(w, h)));
+        }
     }
 
     @Override
     public Size<Integer> measure() {
         return _size;
+    }
+
+    public void setSize(Size<Integer> size) {
+        if (!_size.equals(size)) {
+            _size = size;
+            if (_parentLayout != null) {
+                _parentLayout.layout();
+            }
+            _dirty = true;
+        }
     }
 
     @Override
@@ -96,10 +137,10 @@ public class ContextMenu<TPayload> implements UIElement {
 
     public void open(TPayload payload) {
         _payload = payload;
+        setSize(new Size<>(0, 0));
         _isOpen = true;
         _dirty = true;
-        var _menuWidth = LauncherRenderer.SCREEN_DATA.screenWidth;
-        _size = new Size<>(_menuWidth, _items.size() * ITEM_HEIGHT_PX);
+        changeState(ANIMATION_STATE(getOpenSize()));
     }
 
     public void close() {
@@ -108,6 +149,7 @@ public class ContextMenu<TPayload> implements UIElement {
         }
         _isOpen = false;
         _payload = null;
+        changeState(ANIMATION_STATE(new Size<>(0, 0)));
     }
 
     public void addOptions(List<MenuOption<TPayload>> options) {

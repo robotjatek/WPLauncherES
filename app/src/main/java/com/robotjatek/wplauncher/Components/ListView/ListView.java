@@ -232,6 +232,9 @@ public class ListView<T> implements UIElement, IItemListContainer<T> {
 
     public void setContextMenu(ContextMenu<T> menu, IOverlay overlay) {
         if (_contextMenu != null && _contextMenu != menu) {
+            if (_overlay != null) {
+                _overlay.removeAdorner(_contextMenu);
+            }
             _contextMenu.dispose();
         }
         _contextMenu = menu;
@@ -257,7 +260,7 @@ public class ListView<T> implements UIElement, IItemListContainer<T> {
     public ContextMenu<T> openContextMenu(ListItem<T> item) {
         if (_contextMenu != null && _overlay != null) {
             _contextMenu.open(item.getPayload());
-            var menuSize = _contextMenu.measure();
+            var menuSize = _contextMenu.getOpenSize();
             var itemPos = _itemDrawContext.getPosInListSpace(item);
             var parentContext = _parent != null ? _parent.getContext() : null;
             var listY = parentContext != null ? parentContext.yOf(this) : 0f;

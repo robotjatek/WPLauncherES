@@ -14,6 +14,7 @@ import com.robotjatek.wplauncher.Services.ScreenNavigator.IScreenNavigator;
 import com.robotjatek.wplauncher.InternalApps.Settings.OnChangeListener;
 import com.robotjatek.wplauncher.QuadRenderer;
 import com.robotjatek.wplauncher.Services.AccentColor;
+import com.robotjatek.wplauncher.Services.ScreenNavigator.ScreenNavigator;
 import com.robotjatek.wplauncher.Services.SettingsService;
 import com.robotjatek.wplauncher.Theme.ITheme;
 import com.robotjatek.wplauncher.TileGrid.Position;
@@ -30,7 +31,7 @@ public class ThemeScreen implements IScreen {
     private Size<Integer> _size = new Size<>(-1, -1);
     private final TextBlock _description;
 
-    public ThemeScreen(IScreenNavigator navigator, SettingsService settings) {
+    public ThemeScreen(ScreenNavigator navigator, SettingsService settings) {
         _navigator = navigator;
         _settings = settings;
         var theme = _settings.getCurrentTheme();

@@ -274,9 +274,9 @@ Creep got too big
   - [ ] Step Counter
 - [ ] Device resolution independent UI (https://developer.android.com/training/multiscreen/screendensities)
   - [ ] Make dragging in edit mode density aware
-- [ ] Show the context menu in the new overlay system
+- [x] Show the context menu in the new overlay system
 - [ ] Make context menu to resemble the original WP8 context menu more closely
-  - [ ] Full-wide
+  - [x] Full-wide
   - [ ] Animated open
   - [x] White background in dark mode
   - [x] Black background in light mode

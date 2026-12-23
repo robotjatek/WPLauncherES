@@ -164,8 +164,8 @@ public class AbsoluteLayout implements ILayout {
             return _size;
         }
         // Calculation based on children positions and sizes
-        float maxX = 0;
-        float maxY = 0;
+        var maxX = 0f;
+        var maxY = 0f;
         for (var pe : _positionedElements) {
             var size = pe._element.measure();
             maxX = Math.max(maxX, pe._position.x() + size.width());

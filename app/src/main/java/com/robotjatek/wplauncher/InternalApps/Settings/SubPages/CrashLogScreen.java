@@ -5,21 +5,20 @@ import android.util.Log;
 
 import com.robotjatek.wplauncher.Colors;
 import com.robotjatek.wplauncher.Components.Button.Button;
-import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenu;
-import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenuDrawContext;
 import com.robotjatek.wplauncher.Components.ContextMenu.MenuOption;
 import com.robotjatek.wplauncher.Components.Label.Label;
 import com.robotjatek.wplauncher.Components.Layouts.StackLayout.StackLayout;
 import com.robotjatek.wplauncher.Components.ListView.ListItem;
 import com.robotjatek.wplauncher.Components.ListView.ListView;
 import com.robotjatek.wplauncher.Components.Modal.Modal;
+import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenu;
 import com.robotjatek.wplauncher.Components.Size;
 import com.robotjatek.wplauncher.Gestures.Gesture;
 import com.robotjatek.wplauncher.IScreen;
-import com.robotjatek.wplauncher.Services.ScreenNavigator.IScreenNavigator;
 import com.robotjatek.wplauncher.InternalApps.TextReaderPage;
 import com.robotjatek.wplauncher.LauncherRenderer;
 import com.robotjatek.wplauncher.QuadRenderer;
+import com.robotjatek.wplauncher.Services.ScreenNavigator.ScreenNavigator;
 import com.robotjatek.wplauncher.Services.SettingsService;
 import com.robotjatek.wplauncher.Theme.ITheme;
 import com.robotjatek.wplauncher.TileGrid.Position;
@@ -33,7 +32,7 @@ import java.util.List;
 public class CrashLogScreen implements IScreen {
 
     private boolean _disposed = false;
-    private final IScreenNavigator _navigator;
+    private final ScreenNavigator _navigator;
     private final Context _context;
     private final StackLayout _layout;
     private final ListView<File> _crashList;
@@ -41,10 +40,9 @@ public class CrashLogScreen implements IScreen {
     private final Label _titleLabel;
     private final Label _subTitleLabel;
     private final Button _clearAllButton;
-    private final ContextMenuDrawContext<File> _contextMenuDrawContext;
     private final SettingsService _settings;
 
-    public CrashLogScreen(IScreenNavigator navigator, Context context, SettingsService settings) {
+    public CrashLogScreen(ScreenNavigator navigator, Context context, SettingsService settings) {
         _navigator = navigator;
         _context = context;
         _settings = settings;
@@ -56,7 +54,6 @@ public class CrashLogScreen implements IScreen {
         _clearAllButton = new Button("clear", null, new Size<>(0, 100), () -> settings.getCurrentTheme().button(), this::showClearLogsModal);
         _layout.addChild(_clearAllButton);
         _crashList = new ListView<>(0, 0, 0, settings::getCurrentTheme);
-        _contextMenuDrawContext = new ContextMenuDrawContext<>(_crashList);
         _layout.addChild(_crashList);
         _crashList.addItems(createItems());
     }
@@ -68,6 +65,9 @@ public class CrashLogScreen implements IScreen {
 
     @Override
     public void onBackPressed() {
+        if (_crashList.handleBack()) {
+            return;
+        }
         _navigator.pop();
     }
 
@@ -82,7 +82,7 @@ public class CrashLogScreen implements IScreen {
         _crashList.setSize(new Size<>(width, listHeight));
         _crashList.setMargins(LauncherRenderer.SCREEN_DATA.topInset, LauncherRenderer.SCREEN_DATA.bottomInset);
         _layout.onResize(width, height);
-        _crashList.setContextMenu(createContextMenu());
+        _crashList.setContextMenu(createContextMenu(), _navigator);
     }
 
     @Override
@@ -120,10 +120,12 @@ public class CrashLogScreen implements IScreen {
     }
 
     private ContextMenu<File> createContextMenu() {
-        var menu = new ContextMenu<>(Position.ZERO, _contextMenuDrawContext);
+        var menu = new ContextMenu<File>(() -> _settings.getCurrentTheme().contextMenu());
         var options = List.of(
-                new MenuOption<>("Open", this::openFileReaderPage, menu, null, () -> _settings.getCurrentTheme().contextMenu()),
-                new MenuOption<>("Delete", this::deleteFile, menu, null, () -> _settings.getCurrentTheme().contextMenu())
+                new MenuOption<>("Open", this::openFileReaderPage, null, menu,
+                        () -> _settings.getCurrentTheme().contextMenu()),
+                new MenuOption<>("Delete", this::deleteFile, null, menu,
+                        () -> _settings.getCurrentTheme().contextMenu())
         );
         menu.addOptions(options);
         return menu;

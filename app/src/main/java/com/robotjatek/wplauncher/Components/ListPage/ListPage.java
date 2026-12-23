@@ -1,13 +1,14 @@
 package com.robotjatek.wplauncher.Components.ListPage;
 
-import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenu;
 import com.robotjatek.wplauncher.Components.Layouts.StackLayout.StackLayout;
 import com.robotjatek.wplauncher.Components.ListView.ListItem;
 import com.robotjatek.wplauncher.Components.ListView.ListView;
+import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenu;
 import com.robotjatek.wplauncher.Components.Size;
 import com.robotjatek.wplauncher.Gestures.Gesture;
 import com.robotjatek.wplauncher.LauncherRenderer;
 import com.robotjatek.wplauncher.QuadRenderer;
+import com.robotjatek.wplauncher.Services.ScreenNavigator.ScreenNavigator;
 import com.robotjatek.wplauncher.Theme.ITheme;
 import com.robotjatek.wplauncher.TileGrid.Position;
 
@@ -25,8 +26,10 @@ public class ListPage<T> {
     private Size<Integer> _size = new Size<>(-1, -1);
     private final StackLayout _layout;
     private final ListView<T> _listView;
+    private final ScreenNavigator _navigator;
 
-    public ListPage(Supplier<ITheme> themeSupplier) {
+    public ListPage(Supplier<ITheme> themeSupplier, ScreenNavigator navigator) {
+        _navigator = navigator;
         _layout = new StackLayout(() -> themeSupplier.get().layout());
         _listView = new ListView<>(LauncherRenderer.SCREEN_DATA.topInset, LauncherRenderer.SCREEN_DATA.bottomInset, PAGE_PADDING_PX, themeSupplier);
         _listView.setClipping(false);
@@ -72,7 +75,7 @@ public class ListPage<T> {
     }
 
     public void setContextMenu(ContextMenu<T> menu) {
-        _listView.setContextMenu(menu);
+        _listView.setContextMenu(menu, _navigator);
     }
 
     public void resetScroll() {

@@ -6,13 +6,12 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 
-import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenu;
-import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenuDrawContext;
 import com.robotjatek.wplauncher.Components.ContextMenu.MenuOption;
 import com.robotjatek.wplauncher.Components.InputBox.InputBox;
 import com.robotjatek.wplauncher.Components.Layouts.StackLayout.StackLayout;
 import com.robotjatek.wplauncher.Components.ListView.ListItem;
 import com.robotjatek.wplauncher.Components.ListView.ListView;
+import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenu;
 import com.robotjatek.wplauncher.Components.Size;
 import com.robotjatek.wplauncher.Gestures.Gesture;
 import com.robotjatek.wplauncher.InternalApps.Settings.OnChangeListener;
@@ -39,8 +38,8 @@ public class AppList implements Page, OnChangeListener<AccentColor>, AppChangeRe
     private boolean _disposed = false;
     private final Context _context;
     private final TileService _tileService;
-    private final ContextMenuDrawContext<App> _contextMenuDrawContext;
-    private final IPageNavigator _navigator;
+    private final IPageNavigator _pageNavigator;
+    private final ScreenNavigator _screenNavigator;
     private final SettingsService _settingsService;
     private Size<Integer> _size = new Size<>(-1, -1);
     private final StackLayout _layout;
@@ -51,12 +50,12 @@ public class AppList implements Page, OnChangeListener<AccentColor>, AppChangeRe
                    InternalAppsService internalAppsService, SettingsService settingsService,
                    AppChangeReceiver appChangeReceiver, ScreenNavigator screenNavigator) {
         _context = context;
-        _navigator = navigator;
+        _pageNavigator = navigator;
+        _screenNavigator = screenNavigator;
         _tileService = tileService;
         _settingsService = settingsService;
         _settingsService.subscribeToAccentColorChange(this);
         _list = new ListView<>(0, 0, PAGE_PADDING_PX, settingsService::getCurrentTheme);
-        _contextMenuDrawContext = new ContextMenuDrawContext<>(_list);
 
         _layout = new StackLayout(() -> settingsService.getCurrentTheme().layout());
         _searchBox = new InputBox("Search", this::onSearchTextChanged, screenNavigator, () -> settingsService.getCurrentTheme().inputBox(), context);
@@ -93,7 +92,7 @@ public class AppList implements Page, OnChangeListener<AccentColor>, AppChangeRe
         _list.setSize(new Size<>(width, listHeight));
         _list.setMargins(PAGE_PADDING_PX + itemsHeight, LauncherRenderer.SCREEN_DATA.bottomInset);
         _layout.onResize(width, height);
-        _list.setContextMenu(createContextMenu()); // Context menu must be created when the size information is available
+        _list.setContextMenu(createContextMenu(), _screenNavigator); // Context menu must be created when the size information is available
     }
 
     @Override
@@ -107,16 +106,20 @@ public class AppList implements Page, OnChangeListener<AccentColor>, AppChangeRe
     }
 
     private ContextMenu<App> createContextMenu() {
-        var menu = new ContextMenu<>(new Position<>(0f, 0f), _contextMenuDrawContext);
+        var menu = new ContextMenu<App>(() -> _settingsService.getCurrentTheme().contextMenu());
         var options = List.of(
-                new MenuOption<>("Pin", this::pinApp, menu, (a) -> a != null && !_tileService.isPinned(a),
-                        () -> _settingsService.getCurrentTheme().contextMenu()),
-                new MenuOption<>("Uninstall", (a) -> {
-                    if (a == null) return;
-                    uninstallApp(a.packageName());
-                    },
+                new MenuOption<>("Pin",
+                        this::pinApp,
+                        (a) -> a != null && !_tileService.isPinned(a),
                         menu,
+                        () -> _settingsService.getCurrentTheme().contextMenu()),
+                new MenuOption<>("Uninstall",
+                        (a) -> {
+                            if (a == null) return;
+                            uninstallApp(a.packageName());
+                        },
                         (a) -> a != null && !a.isSystemApp(),
+                        menu,
                         () -> _settingsService.getCurrentTheme().contextMenu()));
         menu.addOptions(options);
         return menu;
@@ -165,7 +168,7 @@ public class AppList implements Page, OnChangeListener<AccentColor>, AppChangeRe
             _tileService.queuePinTile(app);
             resetScroll();
             _searchBox.clearText();
-            _navigator.previousPage();
+            _pageNavigator.previousPage();
         }
     }
 
@@ -223,6 +226,7 @@ public class AppList implements Page, OnChangeListener<AccentColor>, AppChangeRe
 
     @Override
     public void onBackPressed() {
+        _list.handleBack();
         _searchBox.clearText();
     }
 }

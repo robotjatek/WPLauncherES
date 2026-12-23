@@ -2,20 +2,21 @@ package com.robotjatek.wplauncher.Components.ListView;
 
 import android.opengl.Matrix;
 
-import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenu;
-import com.robotjatek.wplauncher.Components.ContextMenu.IContextMenuParent;
 import com.robotjatek.wplauncher.Components.Layouts.ILayout;
 import com.robotjatek.wplauncher.Components.Layouts.StackLayout.StackLayout;
 import com.robotjatek.wplauncher.Components.ListView.States.ContextMenuState;
 import com.robotjatek.wplauncher.Components.ListView.States.IdleState;
 import com.robotjatek.wplauncher.Components.ListView.States.ScrollState;
+import com.robotjatek.wplauncher.Components.ContextMenu.ContextMenu;
 import com.robotjatek.wplauncher.Components.Size;
 import com.robotjatek.wplauncher.Components.UIElement;
 import com.robotjatek.wplauncher.Gestures.Gesture;
 import com.robotjatek.wplauncher.IDrawContext;
 import com.robotjatek.wplauncher.IState;
+import com.robotjatek.wplauncher.LauncherRenderer;
 import com.robotjatek.wplauncher.QuadRenderer;
 import com.robotjatek.wplauncher.ScrollController;
+import com.robotjatek.wplauncher.Services.ScreenNavigator.IOverlay;
 import com.robotjatek.wplauncher.Theme.ITheme;
 import com.robotjatek.wplauncher.TileGrid.Position;
 
@@ -30,14 +31,13 @@ import java.util.function.Supplier;
  * A list that is embeddable to any layouts, with arbitrary size (if the said layout supports it)
  * @param <T> The type of the payload
  */
-public class ListView<T> implements UIElement, IItemListContainer<T>, IContextMenuParent {
+public class ListView<T> implements UIElement, IItemListContainer<T> {
     public static final int ITEM_HEIGHT_PX = 128;
     public static final int ITEM_GAP_PX = 5;
     private boolean _disposed = false;
     private boolean _dirty = true;
     private boolean _clipping = true;
     private final float[] _modelMatrix = new float[16];
-    private final float[] _menuMatrix = new float[16];
     private final float[] _clipMatrix = new float[16];
     private final StackLayout _bgLayout;
     private final List<ListItem<T>> _allItems = Collections.synchronizedList(new ArrayList<>());
@@ -51,6 +51,7 @@ public class ListView<T> implements UIElement, IItemListContainer<T>, IContextMe
     private int _topMargin;
     private int _bottomMargin;
     private ContextMenu<T> _contextMenu;
+    private IOverlay _overlay;
     private ILayout _parent;
 
     public IState IDLE_STATE() {
@@ -114,7 +115,7 @@ public class ListView<T> implements UIElement, IItemListContainer<T>, IContextMe
         Matrix.scaleM(_clipMatrix, 0, w, h, 1);
         Matrix.multiplyMM(_clipMatrix, 0, view, 0, _clipMatrix, 0);
 
-        renderer.clipWhen(() -> _clipping ,proj, _clipMatrix, () -> {
+        renderer.clipWhen(() -> _clipping, proj, _clipMatrix, () -> {
             _bgLayout.draw(delta, proj, view, renderer, new Position<>(x, y), new Size<>(w, h));
 
             Matrix.setIdentityM(_modelMatrix, 0);
@@ -131,15 +132,6 @@ public class ListView<T> implements UIElement, IItemListContainer<T>, IContextMe
                 item.draw(delta, proj, _modelMatrix, _itemDrawContext, renderer);
             }
         });
-
-        if (_contextMenu != null && _contextMenu.isOpened()) {
-            renderer.pushLayers(1, () -> {
-                Matrix.setIdentityM(_menuMatrix, 0);
-                Matrix.translateM(_menuMatrix, 0, x, y, 0);
-                Matrix.multiplyMM(_menuMatrix, 0, view, 0, _menuMatrix, 0);
-                _contextMenu.draw(delta, proj, _menuMatrix, renderer);
-            });
-        }
     }
 
     public void setSize(Size<Integer> size) {
@@ -238,20 +230,41 @@ public class ListView<T> implements UIElement, IItemListContainer<T>, IContextMe
         return _state.handleGesture(gesture);
     }
 
-    public void setContextMenu(ContextMenu<T> menu) {
-        if (_contextMenu != null) {
+    public void setContextMenu(ContextMenu<T> menu, IOverlay overlay) {
+        if (_contextMenu != null && _contextMenu != menu) {
             _contextMenu.dispose();
         }
         _contextMenu = menu;
+        _overlay = overlay;
     }
 
     public boolean hasContextMenu() {
         return _contextMenu != null;
     }
 
-    public ContextMenu<T> openContextMenu(float x, float y, T item) {
-        if (_contextMenu != null) {
-            _contextMenu.open(new Position<>(x, y), item);
+    private boolean isContextMenuOpen() {
+        return _contextMenu != null && _contextMenu.isOpen();
+    }
+
+    public boolean handleBack() {
+        if (isContextMenuOpen()) {
+            resetState();
+            return true;
+        }
+        return false;
+    }
+
+    public ContextMenu<T> openContextMenu(ListItem<T> item) {
+        if (_contextMenu != null && _overlay != null) {
+            _contextMenu.open(item.getPayload());
+            var menuSize = _contextMenu.measure();
+            var itemPos = _itemDrawContext.getPosInListSpace(item);
+            var parentContext = _parent != null ? _parent.getContext() : null;
+            var listY = parentContext != null ? parentContext.yOf(this) : 0f;
+            var minY = (float) _padding;
+            var maxY = (float) (_size.height() - _bottomMargin - menuSize.height() - LauncherRenderer.SCREEN_DATA.bottomInset);
+            var menuY = Math.clamp(itemPos.y(), minY, Math.max(minY, maxY));
+            _overlay.setAdornerAt(_contextMenu, new Position<>(0f, listY + menuY));
         }
         return _contextMenu;
     }
@@ -259,6 +272,7 @@ public class ListView<T> implements UIElement, IItemListContainer<T>, IContextMe
     public void closeContextMenu() {
         if (_contextMenu != null) {
             _contextMenu.close();
+            _overlay.removeAdorner(_contextMenu);
         }
     }
 
@@ -291,12 +305,7 @@ public class ListView<T> implements UIElement, IItemListContainer<T>, IContextMe
         return _topMargin;
     }
 
-    @Override
-    public int getBottomMargin() {
-        return _bottomMargin;
-    }
-
-    public IDrawContext<ListItem<T>> getItemDrawContext() {
+    public ListItemDrawContext<T, ListView<T>> getItemDrawContext() {
         return _itemDrawContext;
     }
 

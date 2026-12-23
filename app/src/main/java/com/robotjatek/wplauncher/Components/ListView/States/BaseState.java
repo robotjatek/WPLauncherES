@@ -32,13 +32,14 @@ public class BaseState<T> implements IState {
     }
 
     public Optional<ListItem<T>> getItemAt(float x, float y) {
-        var _children = _context.getVisibleItems();
-        var _drawContext = _context.getItemDrawContext();
-        for (var child : _children) {
-            var left = _drawContext.xOf(child);
-            var top = _drawContext.yOf(child) + _context.getScroll().getScrollOffset() + _context.getPadding();
-            var right = left + _drawContext.widthOf(child);
-            var bottom = top + _drawContext.heightOf(child);
+        var children = _context.getVisibleItems();
+        var drawContext = _context.getItemDrawContext();
+        for (var child : children) {
+            var pos = drawContext.getPosInListSpace(child);
+            var left = pos.x();
+            var top = pos.y();
+            var right = left + drawContext.widthOf(child);
+            var bottom = top + drawContext.heightOf(child);
             if (x >= left && x <= right && y >= top && y <= bottom) {
                 return Optional.of(child);
             }

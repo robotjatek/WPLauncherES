@@ -112,10 +112,7 @@ public class ContextMenu<TPayload> implements UIElement {
 
     public void addOptions(List<MenuOption<TPayload>> options) {
         _items.clear();
-        for (var option : options) {
-            option.setOnAction(this::close);
-            _items.add(option);
-        }
+        _items.addAll(options);
         _dirty = true;
         if (_parentLayout != null) {
             _parentLayout.layout();

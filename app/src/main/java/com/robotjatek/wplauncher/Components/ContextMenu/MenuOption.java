@@ -36,6 +36,7 @@ public class MenuOption<TPayload> implements UIElement, ITouchable {
     private float _menuY = 0f;
     private float _menuWidth = 0f;
     private float _menuHeight = 0f;
+    private final ContextMenu<TPayload> _menu;
 
     public float menuX() {
         return _menuX;
@@ -53,7 +54,7 @@ public class MenuOption<TPayload> implements UIElement, ITouchable {
         return _menuHeight;
     }
 
-    public MenuOption(String label, Consumer<TPayload> action, Function<TPayload, Boolean> isEnabled, Supplier<ITheme.ContextMenuStyle> style) {
+    public MenuOption(String label, Consumer<TPayload> action, Function<TPayload, Boolean> isEnabled, ContextMenu<TPayload> menu, Supplier<ITheme.ContextMenuStyle> style) {
         _themeSupplier = style;
         _currentTheme = style.get();
         createInternalStyles();
@@ -63,6 +64,8 @@ public class MenuOption<TPayload> implements UIElement, ITouchable {
 
         _layout = new AbsoluteLayout(() -> _layoutStyle);
         _label = new Label(label, () -> _labelStyle);
+
+        _menu = menu;
     }
 
     private void syncTheme() {
@@ -139,16 +142,8 @@ public class MenuOption<TPayload> implements UIElement, ITouchable {
     public void onAction() {
         if (_isEnabled == null || _isEnabled.apply(_payload)) {
             _action.accept(_payload);
+            _menu.close();
         }
-        if (_onAction != null) {
-            _onAction.run();
-        }
-    }
-
-    private Runnable _onAction;
-
-    public void setOnAction(Runnable onAction) {
-        _onAction = onAction;
     }
 
     @Override

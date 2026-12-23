@@ -122,9 +122,9 @@ public class CrashLogScreen implements IScreen {
     private ContextMenu<File> createContextMenu() {
         var menu = new ContextMenu<File>(() -> _settings.getCurrentTheme().contextMenu());
         var options = List.of(
-                new MenuOption<>("Open", this::openFileReaderPage, null,
+                new MenuOption<>("Open", this::openFileReaderPage, null, menu,
                         () -> _settings.getCurrentTheme().contextMenu()),
-                new MenuOption<>("Delete", this::deleteFile, null,
+                new MenuOption<>("Delete", this::deleteFile, null, menu,
                         () -> _settings.getCurrentTheme().contextMenu())
         );
         menu.addOptions(options);

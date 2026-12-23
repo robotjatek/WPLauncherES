@@ -45,14 +45,6 @@ public class AbsoluteLayout implements ILayout {
             _element = element;
             _position = position;
         }
-
-        public UIElement getElement() {
-            return _element;
-        }
-
-        public Position<Float> getPosition() {
-            return _position;
-        }
     }
 
     @Override

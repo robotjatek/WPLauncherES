@@ -13,6 +13,7 @@ import com.robotjatek.wplauncher.Components.UIElement;
 import com.robotjatek.wplauncher.Gestures.Gesture;
 import com.robotjatek.wplauncher.IDrawContext;
 import com.robotjatek.wplauncher.IState;
+import com.robotjatek.wplauncher.LauncherRenderer;
 import com.robotjatek.wplauncher.QuadRenderer;
 import com.robotjatek.wplauncher.ScrollController;
 import com.robotjatek.wplauncher.Services.ScreenNavigator.IOverlay;
@@ -249,7 +250,7 @@ public class ListView<T> implements UIElement, IItemListContainer<T> {
             var parentContext = _parent != null ? _parent.getContext() : null;
             var listY = parentContext != null ? parentContext.yOf(this) : 0f;
             var minY = (float) _padding;
-            var maxY = (float) (_size.height() - _bottomMargin - menuSize.height());
+            var maxY = (float) (_size.height() - _bottomMargin - menuSize.height() - LauncherRenderer.SCREEN_DATA.bottomInset);
             var menuY = Math.clamp(itemPos.y(), minY, Math.max(minY, maxY));
             _overlay.setAdornerAt(_contextMenu, new Position<>(0f, listY + menuY));
         }

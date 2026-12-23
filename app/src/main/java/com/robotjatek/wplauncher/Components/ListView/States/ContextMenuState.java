@@ -36,7 +36,7 @@ public class ContextMenuState<T> extends BaseState<T> {
     @Override
     public void exit() {
         super.exit();
-        _context.closeContextMenu();
+        _context.closeContextMenu(_menu != null && _menu.isOpen());
     }
 
     @Override

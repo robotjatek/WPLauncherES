@@ -32,6 +32,9 @@ public class AnimationState<TPayload> implements IState {
         if (_elapsed >= DURATION) {
             _context.setSize(_targetSize);
             _context.changeState(_context.IDLE_STATE());
+            if (_targetSize.height() == 0) {
+                _context.onClosed();
+            }
         } else {
             var t = _elapsed / DURATION;
             var factor = 1 - (1 - t) * (1 - t) * (1 - t);

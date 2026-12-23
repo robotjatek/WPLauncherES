@@ -141,8 +141,8 @@ public class MenuOption<TPayload> implements UIElement, ITouchable {
     @Override
     public void onAction() {
         if (_isEnabled == null || _isEnabled.apply(_payload)) {
+            _menu.close(false);
             _action.accept(_payload);
-            _menu.close();
         }
     }
 
